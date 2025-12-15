@@ -85,6 +85,17 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_last_day_of_month() {
+        let expression = "0 0 0 L * ? *";
+        let schedule = Schedule::from_str(expression);
+        assert!(schedule.is_ok(), "Failed to parse expression: {}", expression);
+        let schedule = schedule.unwrap();
+        for datetime in schedule.upcoming(Utc).take(5) {
+            println!("-> {}", datetime);
+        }
+    }
+
+    #[test]
     fn test_parse_too_many_fields() {
         let expression = "1 2 3 4 5 6 7 8 9 2019";
         assert!(Schedule::from_str(expression).is_err());
