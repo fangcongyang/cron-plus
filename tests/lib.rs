@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn test_parse_month_last() {
-        let expression = "0 0 0 * * 1#1";
+        let expression = "0 0 0 * * 1#2";
         let schedule = Schedule::from_str(expression).unwrap();
         for datetime in schedule.upcoming(Utc).take(10) {
           println!("-> {}", datetime);
@@ -81,6 +81,17 @@ mod tests {
         let schedule = Schedule::from_str(expression).unwrap();
         for datetime in schedule.upcoming(Utc).take(10) {
           println!("-> {}", datetime);
+        }
+    }
+
+    #[test]
+    fn test_parse_last_day_of_month() {
+        let expression = "0 0 0 L * ? *";
+        let schedule = Schedule::from_str(expression);
+        assert!(schedule.is_ok(), "Failed to parse expression: {}", expression);
+        let schedule = schedule.unwrap();
+        for datetime in schedule.upcoming(Utc).take(5) {
+            println!("-> {}", datetime);
         }
     }
 

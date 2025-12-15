@@ -3,7 +3,7 @@ use nom::bytes::complete::tag;
 use nom::character::complete::{alpha1, digit1, multispace0};
 use nom::combinator::{all_consuming, eof, map, map_res, opt};
 use nom::multi::separated_list1;
-use nom::sequence::{delimited, separated_pair, terminated, tuple, pair};
+use nom::sequence::{delimited, separated_pair, terminated, tuple, pair, preceded};
 use nom::IResult;
 
 use std::convert::TryFrom;
@@ -60,21 +60,25 @@ where
             { return Ok(T::all()); }
         let mut ordinals = OrdinalSet::new(); 
         let mut matching_pattern: Pattern = "value".into();
-        let mut ordinalList = OrdinalList::new(); 
+        let mut ordinal_list = OrdinalList::new(); 
         for specifier in field.specifiers {
             let (specifier_ordinals, pattern, ol): (OrdinalSet, Pattern, OrdinalList) = T::ordinals_from_root_specifier(&specifier)?;
             matching_pattern = pattern;
-            ordinalList = ol;
+            ordinal_list = ol;
             for ordinal in specifier_ordinals {
                 ordinals.insert(T::validate_ordinal(ordinal)?);
             }
         }
-        Ok(T::from_ordinal_set(ordinals, matching_pattern, ordinalList))
+        Ok(T::from_ordinal_set(ordinals, matching_pattern, ordinal_list))
     }
 }
 
 fn ordinal(i: &str) -> IResult<&str, u32> {
     map_res(delimited(multispace0, digit1, multispace0), u32::from_str)(i)
+}
+
+fn strict_ordinal(i: &str) -> IResult<&str, u32> {
+    map_res(preceded(multispace0, digit1), u32::from_str)(i)
 }
 
 fn name(i: &str) -> IResult<&str, String> {
@@ -129,7 +133,7 @@ fn month_last_day(i: &str) -> IResult<&str, Specifier> {
 
 fn month_last(i: &str) -> IResult<&str, Specifier> {
     map(
-        pair(ordinal, tag("L")),
+        pair(strict_ordinal, tag("L")),
         |(num, pattern)| {
             Specifier::MonthLastWithNum(num, pattern.to_string())
     })(i)
@@ -137,7 +141,7 @@ fn month_last(i: &str) -> IResult<&str, Specifier> {
 
 fn month_last_word_day(i: &str) -> IResult<&str, Specifier> {
     map(
-        pair(ordinal, tag("W")),
+        pair(strict_ordinal, tag("W")),
         |(start, pattern)| {
             Specifier::MonthLastWithNum(start, pattern.to_string())
     })(i)
@@ -161,8 +165,15 @@ fn all(i: &str) -> IResult<&str, Specifier> {
 }
 
 fn any(i: &str) -> IResult<&str, Specifier> {
-    let (i, _) = tag("?")(i)?;
-    Ok((i, Specifier::All))
+    let res = tag("?")(i);
+    match res {
+        Ok((rem, _)) => {
+            Ok((rem, Specifier::All))
+        },
+        Err(e) => {
+            Err(e)
+        }
+    }
 }
 
 fn specifier(i: &str) -> IResult<&str, Specifier> {
